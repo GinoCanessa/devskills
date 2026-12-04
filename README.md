@@ -1,6 +1,7 @@
 # devskills
 
-The canonical source for the `dev-*` Copilot skills — a small, opinionated
+The canonical source for the `dev-*` agent skills for Claude Code,
+Codex, and Copilot CLI — a small, opinionated
 inner-loop workflow for local development:
 
 ```
@@ -79,9 +80,9 @@ everywhere, edit this repo and re-run `dev-setup`.
 
 ## Installing into a repo
 
-Start a Copilot CLI session **in this repo** (the skills here are
-auto-discovered from `.github/skills/`) and run `dev-setup` against a
-target:
+Start a Claude Code, Codex, or Copilot CLI session **in this repo** (the
+skills here are discovered from `.agents/skills/`, or through the
+`.claude/skills/` stubs) and run `dev-setup` against a target:
 
 ```
 dev-setup C:\ai\git\some-repo
@@ -89,16 +90,19 @@ dev-setup C:\ai\git\some-repo
 
 `dev-setup` will:
 
-1. Ask whether the setup should be **included in** or **excluded from** git.
+1. Ask whether the setup should be **included in** or **excluded from** git,
+   and which **harnesses** the repository is worked from.
 2. Ask whether the opt-in **GitHub integration** should be enabled
    (default: no), and — when it is — resolve the target repository, the
    label mapping, the changelog location and format, and whether PRs open
    as drafts.
 3. Offer **uniform**, **tiered**, **role-based**, or **auto** model
-   assignment (default: `tiered` for new configurations) — see below.
-4. Copy the ten worker skills, including their supporting assets, into
-   `<target>/.github/skills/`, and the shared agent definitions into
-   `<target>/.github/agents/`.
+   assignment (default: `role-based` with the proposed assignments, for
+   new configurations) — see below.
+4. Copy the ten worker skills **once**, including their supporting
+   assets, role briefs, and harness adapters, into
+   `<target>/.agents/skills/` — and, for each selected harness, only the
+   thin layer it needs to find that copy (see "Harnesses" below).
 5. Write ignore rules into a sentinel block — `.git/info/exclude` when
    excluded, `.gitignore` when included.
 6. Create `<target>/scratch/`.
@@ -133,17 +137,22 @@ accident.
 
 | Path | Contents |
 |-|-|
-| `.github/skills/dev-*/` | The canonical skills. Editing these is how you change every repo. |
-| `.github/skills/dev-explore/assets/` | Portable static HTML starter, palette styles, and theme selection. |
-| `.github/agents/dev-*.md` | Shared named sub-agent roles, installed alongside the skills. |
+| `.agents/skills/dev-*/` | The canonical skills. Editing these is how you change every repo. |
+| `.agents/skills/dev-explore/assets/` | Portable static HTML starter, palette styles, and theme selection. |
+| `.agents/skills/dev-plan/references/roles/` | The eight role briefs, one copy for every harness. |
+| `.agents/skills/dev-plan/references/harness*.md` | The harness contract and one adapter per harness. |
+| `.claude/skills/dev-*/`, `.claude/agents/dev-*.md` | Claude Code discovery stubs and role wrappers. |
+| `.github/agents/dev-*.md` | Copilot CLI role wrappers. |
 | `templates/AGENTS.template.md` | The `AGENTS.md` skeleton `dev-setup` fills in for a target. |
 | `AGENTS.md` | Conventions for agents working on *this* repo. |
 | `scratch/` | Local inner-loop slots (ignored). |
 
 ## After installing
 
-Start a **fresh** session in the target repo — skills are discovered at
-session start, so copying files does not hot-load them.
+Check that the skills appear in each selected harness's skill list in
+the target repo. Some harnesses pick up new skills within a session and
+some only at session start; start a **fresh** session where they do not
+appear.
 
 Then the loop is:
 
@@ -361,8 +370,8 @@ careless one is large.
 
 Three mechanisms keep it in check.
 
-**Named agents.** `.github/agents/` holds eight role definitions that
-`dev-setup` installs alongside the skills:
+**Named roles.** `.agents/skills/dev-plan/references/roles/` holds eight
+role briefs that `dev-setup` installs with the skills:
 
 | Agent | Used by | Notable |
 |-|-|-|
@@ -376,16 +385,40 @@ Three mechanisms keep it in check.
 | `dev-explore-reviewer` | `dev-explore` | Reviews answers, sources, and documentation delivery; no edit tool |
 
 Each carries its own role brief, so dispatching it is shorter than
-prompting a general-purpose agent into the same shape — and each is
-`user-invocable: false`, so they stay out of your `/agent` picker. The
-read-only ones enforce that through `tools:` rather than by being asked
-nicely. A repo without these definitions still works: every skill names a
-built-in fallback.
+prompting a general-purpose agent into the same shape. Where the harness
+supports it, a wrapper binds the role to a tool restriction, so the
+read-only ones are enforced rather than asked nicely; where it does not,
+the brief is handed by path and the dispatcher checks the working tree
+before and after.
 
-**Built-ins for bounded work.** Prefer `explore` for finding code and
-`task` for running documented commands, but their default models do not
-override the selected policy. Preserve role/tool restrictions when
-resolving models through the current harness.
+**Built-in slots for bounded work.** Skills name a slot — discovery,
+command-run, critique, diff-review, general — and the harness adapter
+names the agent that fills it. A built-in's default model never
+overrides the selected policy.
+
+### Harnesses
+
+One repository is usually worked from more than one harness, and a slot
+planned under one is routinely executed or reviewed under another. So
+the skills are installed **once**, and each harness gets only what it
+needs to find and dispatch them:
+
+| Harness | Finds skills in | Installed for it | Named roles |
+|-|-|-|-|
+| Codex | `.agents/skills/` | nothing more | brief handed by path; access by prose |
+| Claude Code | `.claude/skills/` only | a stub per skill, a wrapper per role | by name; `tools` enforced |
+| Copilot CLI | `.agents/skills/` | a wrapper per role | by name; `tools` enforced |
+
+A stub carries the skill's front matter and a pointer to the real file;
+a wrapper carries the role's tool restriction and a pointer to its
+brief. Neither holds instructions of its own, so there is nothing to
+drift. Everything else that differs by harness — agent names for the
+built-in slots, how a fresh context is guaranteed, what the model
+control accepts — lives in one adapter per harness under
+`dev-plan/references/`, and **each harness reviews its own adapter** in
+a live session. The Claude Code and Codex adapters were verified that
+way; the Copilot CLI adapter is carried over from the previous layout
+and has not been re-verified.
 
 **Four recorded policies.** Setup records the confirmed choice under
 `### Subagent model policy` in the target's `AGENTS.md`:
@@ -394,7 +427,7 @@ resolving models through the current harness.
 |-|-|
 | `uniform` | Every child uses the spawning agent's model configuration. |
 | `tiered` | Reasoning inherits; mechanical work uses the confirmed cheaper model. |
-| `role-based` (`role`) | Specific task role, then engineering/documentation domain, then an explicit default. |
+| `role-based` (`role`) | Specific task role, then engineering/documentation domain, then an explicit default. A role may distribute across a pool. **Default for new installs.** |
 | `auto` | The harness chooses through its supported automatic-selection mechanism. |
 
 For role-based configuration, describe assignments in natural language;
@@ -431,8 +464,43 @@ neither findings nor report ownership before synthesis. Existing
 concurrency and total-child budgets still apply; insufficient budgets
 require an explicit decision, not a dropped reviewer.
 
-Only review accepts multiple models. Every other role has one selection;
-the role describes the task, not its agent wrapper. A stage runner doing
+**A role can distribute across a pool.** `one of: <model>, <model>`
+assigns each task to exactly one member, so independent work spreads
+across models — and across providers with separate rate limits and
+usage budgets. A bare list is the opposite and is review-only: every
+listed model runs.
+
+```markdown
+| Role | Selection |
+|-|-|
+| engineering | one of: <provider>:<model>, <provider>:<other-model> |
+| documentation | <provider>:<model> |
+| review | <provider>:<model>, <provider>:<other-model> |
+| default | inherit |
+
+#### Providers
+
+| Provider | Native harness | Dispatch from another harness |
+|-|-|-|
+| <provider> | <harness> | <mechanism, or `none`> |
+```
+
+This shape, filled with concrete models, is what setup proposes by
+default. A task-scoped user assignment wins; a fix round, retry, or
+resume stays with the member that did the work; unreachable members
+drop out; the rest are balanced by assignments in the run. The choice
+and its reason are recorded, and a resume reuses it instead of
+balancing again. A pool never adds concurrency or budget, and never
+runs one task twice to compare results.
+
+**Selections are provider-qualified when a repository is worked from
+more than one harness.** Each ID is spelled as its own provider's
+catalog spells it, and the `Providers` table records how a harness
+reaches a provider that is not its own. A model nobody can reach from
+the current session blocks with an explanation — except a pool member,
+which simply drops out, on the record.
+
+The role describes the task, not its agent wrapper. A stage runner doing
 planning uses planning's assignment. A review coordinator remains one
 orchestration owner and dispatches the selected read-only reviewers.
 
@@ -445,7 +513,7 @@ in-process owners with their assigned configuration, or follow the
 reported relaunch requirement.
 
 The shared resolution contract ships at
-`.github\skills\dev-plan\references\model-assignment.md`. Model IDs stay
+`.agents\skills\dev-plan\references\model-assignment.md`. Model IDs stay
 in target configuration, never portable skills or agent front matter.
 An absent or unreadable policy still means `uniform`; older two-row
 uniform/tiered configurations remain valid, and refresh preserves

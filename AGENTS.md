@@ -2,7 +2,7 @@
 
 Canonical, machine-readable conventions for automated agents working in
 **devskills**. This file is the single source of truth that the
-`.github/skills/dev-*` skills read before naming any build, test, or lint
+`.agents/skills/dev-*` skills read before naming any build, test, or lint
 command.
 
 **Precedence.** This file is authoritative for commands, conventions, and
@@ -14,7 +14,8 @@ repository itself, the repository wins — fix this file.
 
 ## What this repository is
 
-The **canonical source** for the `dev-*` Copilot skills. It contains no
+The **canonical source** for the `dev-*` agent skills, which run under
+Claude Code, Codex, and Copilot CLI. It contains no
 application code: it is a documentation repository whose artifacts are
 markdown skill definitions and portable documentation assets copied into
 *other* repositories by `dev-setup`.
@@ -35,38 +36,59 @@ They must contain no target-specific content or external dependencies.
 `dev-setup` is the one exception: it is the installer, so it legitimately
 knows about stacks, detection heuristics, and git plumbing.
 
+**One body, thin harness layer.** A harness is not a repository: the
+same target is worked from several, and a slot planned under one is
+executed or reviewed under another. So every skill and role brief
+exists once, names no harness-specific agent or tool, and reaches the
+harness through `dev-plan\references\harness.md` and one adapter per
+harness. The only per-harness files are the adapters, the discovery
+stubs, and the role wrappers — and none of those carries instructions
+of its own.
+
 ---
 
 ## Repository layout
 
 | Path | Contents |
 |-|-|
-| `.github/skills/dev-setup/` | The installer skill. Knows about stacks and git plumbing. Never copied into a target. |
-| `.github/skills/dev-request/` | PM role — authors `featurerequest.md`. |
-| `.github/skills/dev-report/` | Tech Lead role — authors `bugreport.md`. |
-| `.github/skills/dev-approach/` | Eng Lead ×3 + Judge — authors `approach-a\|b\|c.md` and `approach.md`. |
-| `.github/skills/dev-plan/` | Eng Lead role — authors `plan.md`. |
-| `.github/skills/dev-do/` | Engineer role — executes `plan.md`, commits locally. |
-| `.github/skills/dev-review/` | Eng Lead + QA Lead roles — authors `review.md`. |
-| `.github/skills/dev-issue/` | GitHub issue writer — sole writer of issues and of the `Issue` binding row; owns the Resolve-and-Record Protocol. |
-| `.github/skills/dev-pr-open/` | Push + PR — the only skill permitted to do either. |
-| `.github/skills/dev-complete/` | Orchestrator role — drives the whole chain in one invocation; owns no artifact. |
-| `.github/skills/dev-explore/` | Documentation-only loop — owns exploration artifacts and Markdown or static HTML output, including the portable theme assets. |
-| `.github/agents/` | Shared named sub-agent roles (`dev-approach-author`, `dev-approach-judge`, `dev-change-reviewer`, `dev-eng-reviewer`, `dev-explore-reviewer`, `dev-implementer`, `dev-qa-reviewer`, `dev-stage-runner`). Copied into targets alongside the skills. |
+| `.agents/skills/dev-setup/` | The installer skill. Knows about stacks and git plumbing. Never copied into a target. |
+| `.agents/skills/dev-request/` | PM role — authors `featurerequest.md`. |
+| `.agents/skills/dev-report/` | Tech Lead role — authors `bugreport.md`. |
+| `.agents/skills/dev-approach/` | Eng Lead ×3 + Judge — authors `approach-a\|b\|c.md` and `approach.md`. |
+| `.agents/skills/dev-plan/` | Eng Lead role — authors `plan.md`. |
+| `.agents/skills/dev-do/` | Engineer role — executes `plan.md`, commits locally. |
+| `.agents/skills/dev-review/` | Eng Lead + QA Lead roles — authors `review.md`. |
+| `.agents/skills/dev-issue/` | GitHub issue writer — sole writer of issues and of the `Issue` binding row; owns the Resolve-and-Record Protocol. |
+| `.agents/skills/dev-pr-open/` | Push + PR — the only skill permitted to do either. |
+| `.agents/skills/dev-complete/` | Orchestrator role — drives the whole chain in one invocation; owns no artifact. |
+| `.agents/skills/dev-explore/` | Documentation-only loop — owns exploration artifacts and Markdown or static HTML output, including the portable theme assets. |
+| `.agents/skills/dev-plan/references/roles/` | The eight role briefs (`dev-approach-author`, `dev-approach-judge`, `dev-change-reviewer`, `dev-eng-reviewer`, `dev-explore-reviewer`, `dev-implementer`, `dev-qa-reviewer`, `dev-stage-runner`). Plain markdown, no front matter; copied with `dev-plan`. |
+| `.agents/skills/dev-plan/references/harness*.md` | The harness contract and one adapter per harness: built-in slot names, dispatch, fresh context, access enforcement, model controls. |
+| `.claude/skills/dev-*/SKILL.md` | Claude Code discovery stubs: the skill's front matter plus a pointer to `.agents/skills/`. Claude Code does not read `.agents/skills/`. |
+| `.claude/agents/dev-*.md` | Claude Code role wrappers: `tools` allowlist plus a pointer to the brief. |
+| `.github/agents/dev-*.md` | Copilot CLI role wrappers: `tools` list, `user-invocable: false`, plus a pointer to the brief. |
 | `templates/AGENTS.template.md` | The `AGENTS.md` skeleton `dev-setup` fills in for a target repo. |
 | `scratch/` | Local feature requests / plans / analyses (**ignored**). |
 
-The skills live under `.github/skills/` so a session opened in this repo
-auto-discovers them and can run `dev-setup` directly. The agent
-definitions live under `.github/agents/` for the same reason.
+The skills live under `.agents/skills/`, which Codex and Copilot CLI
+discover directly; the `.claude/` stubs make the same copy discoverable
+to Claude Code. A session opened in this repo under any of the three can
+therefore run `dev-setup` directly. This repository's layout **is** the
+layout `dev-setup` installs, minus `dev-setup` itself.
 
-**Agent definitions are repo-agnostic too.** They ship to every target
-alongside the skills, so the same prohibition applies: no project name, no
-language, no framework, and — because which model a role runs is a
-repo-specific choice — **no `model:` property**. What they legitimately
-carry is a role brief and a `tools:` restriction, neither of which varies
-between repositories. Every one of them sets `user-invocable: false`:
-they are dispatched by skills, not chosen from a picker.
+**Role briefs and wrappers are repo-agnostic too.** They ship to every
+target alongside the skills, so the same prohibition applies: no project
+name, no language, no framework, and — because which model a role runs
+is a repo-specific choice — **no `model:` property**. A brief carries
+the role; a wrapper carries only `name`, `description`, the tool
+restriction in its harness's vocabulary, and the pointer. Copilot
+wrappers also set `user-invocable: false`: they are dispatched by
+skills, not chosen from a picker.
+
+**Each harness reviews its own layer.** A change to an adapter, a stub,
+or a wrapper is checked in a live session of that harness, against its
+real tool list. A Codex session's claim about Claude Code's tools, or
+the reverse, is a hypothesis to be confirmed there.
 
 ---
 
@@ -96,7 +118,7 @@ change to a skill done:
    containing directory.
 
    ```powershell
-   Get-ChildItem .github\skills -Directory | ForEach-Object {
+   Get-ChildItem .agents\skills -Directory | ForEach-Object {
      $f = Join-Path $_.FullName 'SKILL.md'
      $name = (Select-String -Path $f -Pattern '^name:\s*(\S+)').Matches[0].Groups[1].Value
      '{0,-14} {1}' -f $_.Name, $(if ($name -eq $_.Name) { 'ok' } else { "MISMATCH: $name" })
@@ -104,21 +126,23 @@ change to a skill done:
    ```
 
 2. **No repo-specific leakage** in the **portable** files — the worker
-   skills *and* the agent definitions, both of which ship to every target.
+   skills (with their role briefs and adapters) *and* the harness layer
+   of stubs and wrappers, all of which ship to every target.
    The glob form covers skills and agents added later automatically;
    `dev-setup` is excluded because this file exempts the installer. This
    must return nothing:
 
    ```powershell
-   $portable = @(Get-ChildItem .github\skills -Directory -Exclude dev-setup |
-                 Get-ChildItem -Recurse -File) +
-               @(Get-ChildItem .github\agents -File -Filter 'dev-*.md')
+   $portable = @(Get-ChildItem .agents\skills, .claude\skills -Directory `
+                   -Exclude dev-setup | Get-ChildItem -Recurse -File) +
+               @(Get-ChildItem .claude\agents, .github\agents -File `
+                   -Filter 'dev-*.md')
    $portable | Select-String -Pattern 'FhirTx|MeetingAssistant|dotnet-fhir-tx|meeting-assistant'
    ```
 
    **`$portable` is the unit these prohibitions apply to**, not
-   `.github\skills`. Checks 5, 6, and 9 reuse it verbatim for the same
-   reason: an agent definition is copied into a target byte-for-byte, so
+   `.agents\skills`. Checks 5, 6, and 9 reuse it verbatim for the same
+   reason: a role brief or wrapper is copied into a target byte-for-byte, so
    a project name baked into one leaks exactly as far as a project name
    baked into a skill. Keeping the four checks on one definition means a
    later artifact class is covered by editing it in one place.
@@ -140,9 +164,10 @@ change to a skill done:
    This must return nothing:
 
    ```powershell
-   $portable = @(Get-ChildItem .github\skills -Directory -Exclude dev-setup |
-                 Get-ChildItem -Recurse -File) +
-               @(Get-ChildItem .github\agents -File -Filter 'dev-*.md')
+   $portable = @(Get-ChildItem .agents\skills, .claude\skills -Directory `
+                   -Exclude dev-setup | Get-ChildItem -Recurse -File) +
+               @(Get-ChildItem .claude\agents, .github\agents -File `
+                   -Filter 'dev-*.md')
    $portable | Select-String -Pattern '--repo\s+(?!<)'
    ```
 
@@ -159,9 +184,10 @@ change to a skill done:
    in `dev-setup`. This must return nothing:
 
    ```powershell
-   $portable = @(Get-ChildItem .github\skills -Directory -Exclude dev-setup |
-                 Get-ChildItem -Recurse -File) +
-               @(Get-ChildItem .github\agents -File -Filter 'dev-*.md')
+   $portable = @(Get-ChildItem .agents\skills, .claude\skills -Directory `
+                   -Exclude dev-setup | Get-ChildItem -Recurse -File) +
+               @(Get-ChildItem .claude\agents, .github\agents -File `
+                   -Filter 'dev-*.md')
    $portable | Select-String -Pattern '`(enhancement|bug|documentation)`'
    ```
 
@@ -177,13 +203,14 @@ change to a skill done:
 
 7. **Every `description` is ≤ 1024 characters.** A skill whose front-matter
    `description` exceeds 1024 characters is dropped silently at session
-   start — it never loads, never appears in the agent's skill list, and
-   raises no error. Because this repo is the canonical source, an
-   over-limit description here propagates to every repo that runs
-   `dev-setup`. This must report `ok` for all eleven skills:
+   start by at least one supported harness — it never loads, never appears
+   in the agent's skill list, and raises no error. The limit is held for
+   every harness, because one copy serves them all. Because this repo is the
+   canonical source, an over-limit description here propagates to every repo
+   that runs `dev-setup`. This must report `ok` for all eleven skills:
 
    ```powershell
-   Get-ChildItem .github\skills -Directory | ForEach-Object {
+   Get-ChildItem .agents\skills -Directory | ForEach-Object {
      $raw = Get-Content (Join-Path $_.FullName 'SKILL.md') -Raw
      $d = [regex]::Match($raw, '(?m)^description:(.+)$').
             Groups[1].Value.Trim().Trim('"')
@@ -210,13 +237,13 @@ change to a skill done:
 
    ```powershell
    $H = @{}
-   Get-ChildItem .github\skills -Directory | ForEach-Object {
+   Get-ChildItem .agents\skills -Directory | ForEach-Object {
      $raw  = Get-Content (Join-Path $_.FullName 'SKILL.md') -Raw -Encoding utf8
      $body = [regex]::Replace($raw, '(?ms)^```.*?^```', '')
      $H[$_.Name] = @([regex]::Matches($body, '(?m)^#{2,4}\s+(.+?)\s*$') |
                      ForEach-Object { $_.Groups[1].Value })
    }
-   Get-ChildItem .github\skills -Recurse -File -Filter SKILL.md | ForEach-Object {
+   Get-ChildItem .agents\skills -Recurse -File -Filter SKILL.md | ForEach-Object {
      $n    = $_.Directory.Name
      $flat = (Get-Content $_.FullName -Raw -Encoding utf8) -replace '\s+', ' '
      # arm 1 — cross-skill citations
@@ -283,13 +310,14 @@ change to a skill done:
 
 9. **No model id in a worker skill.** Which model a tier resolves to is
    repo-specific and belongs in the target's `AGENTS.md`; a worker skill
-   names only the task role and tier. The pattern matches vendor-prefixed
-   id forms the Copilot CLI accepts. This must return nothing:
+   names only the task role and tier. The pattern matches vendor-prefixed id
+   forms, whichever harness's catalog spells them. This must return nothing:
 
    ```powershell
-   $portable = @(Get-ChildItem .github\skills -Directory -Exclude dev-setup |
-                 Get-ChildItem -Recurse -File) +
-               @(Get-ChildItem .github\agents -File -Filter 'dev-*.md')
+   $portable = @(Get-ChildItem .agents\skills, .claude\skills -Directory `
+                   -Exclude dev-setup | Get-ChildItem -Recurse -File) +
+               @(Get-ChildItem .claude\agents, .github\agents -File `
+                   -Filter 'dev-*.md')
    $portable | Select-String -Pattern '(claude|gpt|gemini|grok|mai)-[a-z0-9.-]*[0-9]'
    ```
 
@@ -298,9 +326,9 @@ change to a skill done:
    directly to the family name — `(claude|gpt|…)-[0-9]` — only matches
    the older `claude-3-5-sonnet` shape and misses every current id:
    `claude-haiku-4.5`, `claude-sonnet-4-5`, and `claude-opus-5` all pass
-   it silently, and the first of those is the very id this repository
-   records as its mechanical tier. A check that cannot catch the value
-   in the row below it is not a check.
+   it silently, and those are the shape of every id this repository
+   records in its own role table. A check that cannot catch the values
+   in the table below it is not a check.
 
    `dev-setup` is excluded on the usual grounds, and it is the one skill
    that legitimately *proposes* a mechanical-tier model — it has to, since
@@ -316,48 +344,68 @@ change to a skill done:
    doubt, reasoning" fallback then silently makes the policy a no-op for
    it. No regex catches an *omission*.
 
-10. **Agent definitions parse, and carry no model pin.** Every file in
-    `.github/agents/` starts with a `---` fenced YAML block whose `name`
-    matches the filename, carries the required `description`, and sets
-    `user-invocable: false`. None sets `model:`, for check 9's reason —
-    they ship to every target, so a pin here is a repo-specific value
-    baked into a portable file. This must report `ok` on every row and
-    print no `MODEL PINNED` line:
+10. **Role wrappers parse, point at a real brief, and carry no model
+    pin.** Every brief in `roles\` has a wrapper in **each** wrapper
+    directory. Every wrapper starts with a `---` fenced YAML block whose
+    `name` matches the filename, carries the required `description`,
+    and names its own brief in its body; a Copilot wrapper also sets
+    `user-invocable: false`. None sets `model:`, for check 9's reason.
+    A brief itself carries no front matter. This must report `ok` on
+    every row and print nothing else:
 
     ```powershell
-    Get-ChildItem .github\agents -Filter '*.md' -File | ForEach-Object {
-      $raw = Get-Content $_.FullName -Raw -Encoding utf8
-      $fm  = [regex]::Match($raw, '(?s)\A---\r?\n(.*?)\r?\n---').Groups[1].Value
-      $nm  = [regex]::Match($fm, '(?m)^name:\s*(\S+)').Groups[1].Value
-      $ok  = ($nm -eq $_.BaseName) -and
-             ($fm -match '(?m)^description:\s*\S') -and
-             ($fm -match '(?m)^user-invocable:\s*false')
-      '{0,-22} {1}' -f $_.BaseName,
-        $(if ($ok) { 'ok' } else { 'BAD FRONT MATTER' })
-      if ($fm -match '(?m)^model:') { "  $($_.BaseName): MODEL PINNED" }
+    $roles  = '.agents\skills\dev-plan\references\roles'
+    $briefs = (Get-ChildItem $roles -Filter 'dev-*.md' -File).BaseName
+    Get-ChildItem $roles -Filter 'dev-*.md' -File | ForEach-Object {
+      if ((Get-Content $_.FullName -TotalCount 1) -eq '---') {
+        "  $($_.BaseName): BRIEF HAS FRONT MATTER"
+      }
+    }
+    foreach ($dir in '.claude\agents', '.github\agents') {
+      $names = (Get-ChildItem $dir -Filter 'dev-*.md' -File).BaseName
+      Compare-Object $briefs $names | ForEach-Object {
+        "  ${dir}: {0} {1}" -f $_.SideIndicator, $_.InputObject
+      }
+      Get-ChildItem $dir -Filter 'dev-*.md' -File | ForEach-Object {
+        $raw = Get-Content $_.FullName -Raw -Encoding utf8
+        $fm  = [regex]::Match($raw, '(?s)\A---\r?\n(.*?)\r?\n---').Groups[1].Value
+        $nm  = [regex]::Match($fm, '(?m)^name:\s*(\S+)').Groups[1].Value
+        $ok  = ($nm -eq $_.BaseName) -and
+               ($fm -match '(?m)^description:\s*\S') -and
+               ($raw -match "roles/$($_.BaseName)\.md") -and
+               ($dir -ne '.github\agents' -or
+                $fm -match '(?m)^user-invocable:\s*false')
+        '{0,-15} {1,-22} {2}' -f $dir, $_.BaseName,
+          $(if ($ok) { 'ok' } else { 'BAD WRAPPER' })
+        if ($fm -match '(?m)^model:') { "  $($_.BaseName): MODEL PINNED" }
+      }
     }
     ```
 
-    All three properties fail **silently**, which is why they are checked
-    mechanically: a missing `description` is what the harness rejects, a
+    Every property here fails **silently**, which is why they are checked
+    mechanically: a missing `description` is what a harness rejects, a
     `name` that does not match the filename is what makes a skill's
-    `dev-eng-reviewer` reference resolve to nothing, and a missing
-    `user-invocable: false` is what puts five internal roles in the user's
-    `/agent` picker.
+    `dev-eng-reviewer` dispatch resolve to nothing, a wrapper pointing at
+    a brief that was renamed loads a role with no instructions, and a
+    missing `user-invocable: false` is what puts internal roles in the
+    user's `/agent` picker. Whether each wrapper's tool list is
+    **right** for its role is an inspection against the access table in
+    `harness.md`, and belongs to that harness's own review.
 
-11. **Every agent a skill names exists, and `dev-setup`'s copy of the list
-    is current.** Two arms, because the risk has two shapes: a skill that
+11. **Every role a skill names exists, and `dev-setup`'s copies of the list
+    are current.** Two arms, because the risk has two shapes: a skill that
     dispatches an agent that never shipped falls through to its
     general-purpose fallback — quietly, and at full price — and a
     `dev-setup` whose hardcoded exclude-block list has drifted leaves a
-    newly added agent tracked in a repo that asked for `exclude`. This
-    must return nothing from both arms:
+    newly added agent tracked in a repo that asked for `exclude`. This must
+    return nothing from both arms:
 
     ```powershell
-    $have   = (Get-ChildItem .github\agents -Filter 'dev-*.md' -File).BaseName
-    $skills = (Get-ChildItem .github\skills -Directory).Name
+    $have   = (Get-ChildItem .agents\skills\dev-plan\references\roles `
+                 -Filter 'dev-*.md' -File).BaseName
+    $skills = (Get-ChildItem .agents\skills -Directory).Name
     # arm 1 — agents cited in a worker skill
-    Get-ChildItem .github\skills -Directory -Exclude dev-setup |
+    Get-ChildItem .agents\skills -Directory -Exclude dev-setup |
       Get-ChildItem -Recurse -File | ForEach-Object {
         $f = $_
         [regex]::Matches((Get-Content $f.FullName -Raw -Encoding utf8),
@@ -370,11 +418,14 @@ change to a skill done:
           }
       }
     # arm 2 — the filename list dev-setup writes into an exclude block
-    $setup = Get-Content .github\skills\dev-setup\SKILL.md -Raw -Encoding utf8
-    $listed = [regex]::Matches($setup, '/\.github/agents/(dev-[a-z-]+)\.md') |
-                ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
-    Compare-Object ($have | Sort-Object) $listed |
-      ForEach-Object { "dev-setup exclude list: {0} {1}" -f $_.SideIndicator, $_.InputObject }
+    $setup = Get-Content .agents\skills\dev-setup\SKILL.md -Raw -Encoding utf8
+    foreach ($root in 'claude', 'github') {
+      $listed = [regex]::Matches($setup, "/\.$root/agents/(dev-[a-z-]+)\.md") |
+                  ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+      Compare-Object ($have | Sort-Object) $listed | ForEach-Object {
+        "dev-setup .$root list: {0} {1}" -f $_.SideIndicator, $_.InputObject
+      }
+    }
     ```
 
     **Arm 1 resolves every backticked `dev-*` token against both
@@ -396,9 +447,9 @@ change to a skill done:
     match and should not — an ignore rule is not a dispatch. Running arm 1
     over `dev-setup` would therefore report nothing however stale that
     list got, which is precisely the file where staleness costs something.
-    Arm 2 compares the list against the directory in both directions, so
-    it catches an agent added without an ignore rule *and* a rule left
-    behind after an agent was removed.
+    Arm 2 compares each harness's list against the briefs in both
+    directions, so it catches a role added without an ignore rule *and*
+    a rule left behind after a role was removed.
 
 12. **The documentation starter works without a toolchain.** Inspect
     `dev-explore`'s HTML contract and its three assets. Check local
@@ -441,17 +492,62 @@ change to a skill done:
 
 14. **Walk model-assignment decisions.** Inspect uniform/tiered legacy
     settings, absent-policy fallback, `role` normalization, specific-role
-    versus domain versus default precedence, and default `inherit` /
-    `auto`. Resolve both single-model role assignments and multiple
-    independent review models. Confirm each selected model covers every
-    required track, budgets count all invocations/rechecks, and one
-    coordinator owns the report. Inspect stage-wrapper and fallback-agent
-    classification, unsupported models/options, malformed role tables,
-    running-caller mismatch, and true harness auto versus inherited
-    omission. Refresh must preserve recorded choices; policy changes
-    retire stale assignments only with approval. Verify the shared
-    model-assignment reference is copied and hash-checked in both git
-    modes. These are inspection cases, not a new test framework.
+    versus domain versus default precedence, and default `inherit` / `auto`.
+    Resolve both single-model role assignments and multiple independent
+    review models. Confirm each selected model covers every required track,
+    budgets count all invocations/rechecks, and one coordinator owns the
+    report. Walk a `one of:` pool: user override, continuation (fix round,
+    resume) keeping its member, balance with both members reachable, one
+    reachable member, none reachable, a caller that is itself a member, and
+    a recorded reassignment. Reject a bare list outside `review` and a
+    one-member pool. Confirm a pool adds no concurrency or budget and never
+    runs one task twice, and that provider-qualified IDs resolve through the
+    `Providers` table rather than an improvised bridge. Inspect
+    stage-wrapper and fallback-agent classification, unsupported
+    models/options, malformed role tables, running-caller mismatch, and true
+    harness auto versus inherited omission. Refresh must preserve recorded
+    choices; policy changes retire stale assignments only with approval.
+    Verify the shared model-assignment reference is copied and hash-checked
+    in both git modes. These are inspection cases, not a new test framework.
+
+15. **The harness layer mirrors the one body.** Every skill has a Claude
+    Code stub whose front matter is byte-identical to the skill's own,
+    no stub exists without a skill, and the three adapters the contract
+    names exist. This must report `ok` on every row and print nothing
+    else:
+
+    ```powershell
+    $re = '(?s)\A---\r?\n.*?\r?\n---\r?\n'
+    $skills = (Get-ChildItem .agents\skills -Directory).Name
+    $stubs  = (Get-ChildItem .claude\skills -Directory -Filter 'dev-*').Name
+    Compare-Object $skills $stubs | ForEach-Object {
+      "  stub set: {0} {1}" -f $_.SideIndicator, $_.InputObject
+    }
+    foreach ($n in $skills) {
+      $a = [regex]::Match((Get-Content ".agents\skills\$n\SKILL.md" -Raw), $re).Value
+      $b = [regex]::Match((Get-Content ".claude\skills\$n\SKILL.md" -Raw), $re).Value
+      '{0,-14} {1}' -f $n, $(if ($a -and $a -ceq $b) { 'ok' } else { 'STUB DRIFT' })
+    }
+    foreach ($h in 'claude-code', 'codex', 'copilot') {
+      $f = ".agents\skills\dev-plan\references\harness-$h.md"
+      if (-not (Test-Path $f)) { "  MISSING ADAPTER: $f" }
+    }
+    ```
+
+    **A stub's `description` is what its harness triggers on**, so a
+    stub left behind when a skill's description is edited makes the
+    skill fire on the old wording under one harness and the new under
+    another. Edit the skill, then regenerate the stub's front matter in
+    the same change. Check 7's limit therefore covers the stubs too.
+
+    Paired **inspection**, deliberately not a command, and owned per
+    harness: in a live session of each harness, confirm the skills
+    appear in its skill list, that a named role dispatches as its
+    adapter says, that a read-only role's access is enforced or the
+    adapter says it is prose-only, and that the adapter's built-in slot
+    table names agents that session can actually dispatch. Record the
+    harness version in the adapter. A harness nobody could open is
+    recorded as unverified, not assumed.
 
 ---
 
@@ -463,12 +559,15 @@ No separate lint step. Do not add one.
 
 ## Run
 
-There is no application. The skills are loaded by the Copilot CLI at
-session start in a repo containing `.github/skills/`. The documentation
-starter can be opened directly in a browser; it requires no build.
+There is no application. The skills are loaded by the harness from
+`.agents/skills/`, or through the `.claude/skills/` stubs. The
+documentation starter can be opened directly in a browser; it requires
+no build.
 
-To exercise a change, start a fresh session — edits to a `SKILL.md` do not
-hot-load into the running session.
+To exercise a change, confirm the harness has picked it up. Some
+harnesses reload a changed skill within the session and some only at
+session start; a role dispatched as a fresh sub-agent re-reads its
+brief from disk either way. When in doubt, start a fresh session.
 
 ---
 
@@ -574,7 +673,7 @@ These are decisions, not preferences. Violating one is a review Blocker.
   what each tier resolves to. An absent policy means `uniform`, which is
   the behavior every repo had before the policy existed. Guarded by
   § *Test* check 9. Role-based assignments and auto resolution follow
-  `.github\skills\dev-plan\references\model-assignment.md`; concrete
+  `.agents\skills\dev-plan\references\model-assignment.md`; concrete
   choices remain in the target's `AGENTS.md`.
 - **Delegation is justified, never reflexive.** A skill that fans out says
   what makes the work worth a separate context — independence, isolation,
@@ -622,21 +721,38 @@ These are decisions, not preferences. Violating one is a review Blocker.
   preserving phase history. Bug reports use repository-relative paths
   and safe service references, with marked privacy redactions in quoted
   evidence; exact sensitive locations stay in private diagnostics.
-- **Prefer bounded built-in roles when their selection fits policy.**
-  Use `explore` for discovery and `task` for documented-command runs,
-  but never let their default models override a resolved assignment.
-  A named `.github/agents/` role earns its definition through a role
-  brief and a `tools:` restriction, not through a model pin.
-- **A read-only role is enforced by `tools:`, not by asking.**
-  `dev-approach-judge` carries no edit tool, and the two reviewer agents
-  carry none either. Never add one back to make a role "more useful" —
-  the denial is the guarantee. Their shell access cannot distinguish
-  `git diff` from a mutating command, so the read-only prose stays too.
+- **Prefer bounded built-in slots when their selection fits policy.**
+  Use the discovery slot for discovery and the command-run slot for
+  documented-command runs, but never let a built-in's default model
+  override a resolved assignment.
+  A named role earns its definition through a role brief and a tool
+  restriction, not through a model pin.
+- **A read-only role is enforced by its tool restriction wherever the
+  harness can enforce one, not by asking.** `dev-approach-judge`
+  carries no edit tool, and the reviewer roles carry none either. Never
+  add one back to make a role "more useful" — the denial is the
+  guarantee. Their shell access cannot distinguish `git diff` from a
+  mutating command, so the read-only prose stays too. Where a harness
+  cannot restrict a child's tools, its adapter says so, and the
+  dispatcher brackets the role with a change-detection snapshot and reports
+  any difference — a weaker guarantee, stated as one.
+- **No worker skill or role brief names a harness-specific agent or
+  tool.** A skill names a built-in **slot** or a named role; the
+  adapter for the running harness names the agent, the dispatch
+  control, and how a fresh context and the role's access are secured.
+  A harness name in a skill body, outside a pointer to the adapters,
+  is the same defect as a model id. The adapters, stubs, and wrappers
+  are the only harness-specific files, and each harness reviews its
+  own.
+- **Skills are installed once.** `.agents/skills/` holds the only copy
+  of every skill and role brief. A harness that cannot read it gets a
+  stub that points there; no harness gets a second body.
 - **`dev-setup` never stages, commits, or pushes,** and never edits a shared
   `.gitignore` in `exclude` mode.
 - **`dev-setup` is never installed into a target repo.** Only the ten
-  worker skills are, together with the `.github/agents/dev-*.md`
-  definitions they dispatch. The installer never ships itself.
+  worker skills are, together with the stubs and role wrappers of each
+  harness the target selected. The installer never ships itself, and
+  neither does its stub.
 - **`dev-complete` owns no artifact.** It orchestrates; every slot file is
   still written by the skill that owns it, dispatched as a stage. It never
   edits an artifact to fix a stage's work.
@@ -658,18 +774,15 @@ These are decisions, not preferences. Violating one is a review Blocker.
   `fix`, `docs`, `refactor`, `chore`. Subject in the imperative, ≤ 72
   characters. Scope is optional but encouraged, and is normally the skill
   name (`feat(dev-setup):`, `docs(readme):`).
-- **Both trailers are required** on agent-authored commits:
-
-  ```
-  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-  Copilot-Session: <session-id>
-  ```
-
+- **Attribute a commit to the harness that made it.** Use the
+  co-author trailer the running harness supplies, if it supplies one,
+  and no other harness's. This repository requires no session trailer;
+  never invent a session identifier.
 - One logical change per commit.
-- **`dev-do` adds a conditional `Issue: #N` trailer** alongside the two
-  required above, when — and only when — the plan's `Issue` row names `#N`.
-  An unbound slot, or a row reading `not published`, produces exactly the
-  message it produced before that trailer existed.
+- **`dev-do` adds a conditional `Issue: #N` trailer** alongside any
+  attribution trailer, when — and only when — the plan's `Issue` row names
+  `#N`. An unbound slot, or a row reading `not published`, produces exactly
+  the message it produced before that trailer existed.
 - Agents **do not push** and **do not open pull requests** unless the user
   explicitly asks.
 
@@ -733,21 +846,67 @@ It never commits, including when the output directory is outside scratch.
 - When you change a worker skill, check whether `dev-setup`, `README.md`, or
   `templates/AGENTS.template.md` describe the behavior you changed, and
   update them in the same change.
-- **Editing a skill does not affect the running session.** Say so when
-  reporting a skill change, and tell the user to start a fresh session.
+- **Do not assume the running session sees a skill edit.** Whether it
+  does depends on the harness. Say so when reporting a skill change,
+  and tell the user to start a fresh session if the change has not
+  taken effect.
+- **Change a skill's `description` and its Claude Code stub together.**
+  § *Test* check 15 fails otherwise.
 
 ### Subagent model policy
 
 Every `dev-*` skill reads this policy before dispatch. Fanning-out skills
 classify their roles by task and **reasoning** / **mechanical** tier.
 **An absent or unreadable policy means `uniform`.** Resolve assignments
-with `.github\skills\dev-plan\references\model-assignment.md`; an unknown
+with `.agents\skills\dev-plan\references\model-assignment.md`; an unknown
 policy or incomplete explicit assignment blocks rather than falls back.
 
 | Setting | Value |
 |-|-|
-| Policy | tiered |
-| Mechanical-tier model | `claude-haiku-4.5` |
+| Policy | role-based |
+| Mechanical-tier model | n/a |
+
+#### Role assignments
+
+| Role | Selection |
+|-|-|
+| engineering | one of: claude:claude-opus-5-5, codex:gpt-6.2-sol |
+| documentation | claude:claude-opus-5-5 |
+| review | claude:claude-opus-5-5, codex:gpt-6.2-sol |
+| default | inherit |
+
+#### Providers
+
+| Provider | Native harness | Dispatch from another harness |
+|-|-|-|
+| claude | Claude Code | the T3 host's `delegate_task` tool |
+| codex | Codex | the T3 host's `delegate_task` tool |
+
+Route by activity, not file type: editing a skill's logic is
+engineering even though the file is Markdown; README and explanatory
+prose are documentation. Planning and judging have no row and follow
+their domain. Orchestration, discovery, and command execution inherit
+the caller.
+
+- **Engineering is one member per task.** Spread independent tasks
+  across the pool; run them in parallel only when their owned paths do
+  not overlap, otherwise serialize. Fix rounds stay with the member
+  that did the work unless it is unreachable or stuck; record any
+  reassignment and why.
+- **Every review that runs gets both models**, each over the whole
+  scope in a fresh context with no history from the implementing
+  session, before findings are combined. One model in two roles does
+  not count.
+- **An unreachable model is reported, never replaced.** Outside a T3
+  host there is no cross-provider mechanism: the engineering pool runs
+  on its reachable member, and review blocks until the user grants an
+  explicit exception.
+- **A user override covers its stated scope only.**
+- Briefs state the required behavior explicitly. Never offer a refusal
+  or removal fallback for behavior that already works on the main
+  development branch.
+
+The four policies a target may record:
 
 - **`uniform`** — every sub-agent runs the spawning agent's model
   configuration, whatever its role.
@@ -756,8 +915,10 @@ policy or incomplete explicit assignment blocks rather than falls back.
   recorded mechanical-tier model.
 - **`role-based`** (alias **`role`**) — the target's role table matches
   the specific task, then engineering/documentation domain, then its
-  required default. Only review may select multiple models; each covers
-  every required track independently, within existing budgets.
+  required default. A `one of:` pool distributes a role: exactly one
+  member runs each task. A bare list is review-only, and each listed
+  model covers every required track independently, within existing
+  budgets.
 - **`auto`** — the harness selects through its documented mechanism;
   omission that merely inherits a fixed model does not qualify.
 
@@ -765,12 +926,5 @@ The role classification lives in the skills, not here: it is a property
 of the loop and does not vary between repositories. Policy, model IDs,
 supported options, and any role assignments belong here. Each fanning-out
 skill carries its classification under `## Sub-Agent Model Tier`.
-This repository retains its recorded `tiered` policy; no role table is
-needed. Configuration never changes an already-running caller, and
+Configuration never changes an already-running caller, and
 built-in defaults must not override its resolved selection.
-
-This repository records `tiered` because its own worker skills fan out
-heavily — a single `dev-complete` run dispatches one sub-agent per stage
-on top of each stage's own fan-out — and because most of what those
-sub-agents do here is reading markdown and checking that a citation
-resolves, which is mechanical by any reading.

@@ -2,7 +2,7 @@
 
 Canonical, machine-readable conventions for automated agents working in
 **{TBD: repository name}**. This file is the single source of truth that the
-`.github/skills/dev-*` skills read before naming any build, test, or lint
+`.agents/skills/dev-*` skills read before naming any build, test, or lint
 command.
 
 **Precedence.** This file is authoritative for commands, conventions, and
@@ -184,7 +184,9 @@ These are decisions, not preferences. Violating one is a review Blocker.
 - **Conventional commits**: `<type>(<scope>): <subject>` using {TBD: the
   sanctioned type list}. Subject in the imperative, target ≤ 72 characters.
   Scope is {TBD: optional but encouraged / required / unused}.
-- {TBD: required commit trailers, verbatim}
+- {TBD: required commit trailers, verbatim. Attribute a commit to the
+  harness that made it; when the repository is worked from more than
+  one, give each harness's trailer and never borrow another's.}
 - One logical change per commit.
 - When the GitHub integration below is on **and** the slot carries an
   `Issue` binding, `dev-do` adds an `Issue: #N` trailer to each phase
@@ -324,6 +326,9 @@ An exploration carries no `Issue` binding.
 - Use repository-relative paths and safe service IDs/routes in bug
   reports. Keep exact sensitive or outside locations private and mark
   necessary privacy redactions without otherwise rewriting evidence.
+- Briefs state the required behavior explicitly. Never offer a refusal
+  or removal fallback for behavior that already works on the main
+  development branch.
 - {TBD: repository-specific guardrails — ledger files that must stay
   current, directories that are off-limits, generated code that must not be
   hand-edited, external trees the agent is expected to consult.}
@@ -349,8 +354,9 @@ assignments or unavailable capabilities block dispatch, not fall back.
   recorded mechanical-tier model.
 - **`role-based`** (alias **`role`**) — use the confirmed role assignments
   below. Match the specific task role first, then its engineering or
-  documentation domain, then `default`. Multiple review models each
-  independently cover every required review track.
+  documentation domain, then `default`. Route by activity, not file
+  type: a plan for application changes is engineering work even when it
+  is written in Markdown.
 - **`auto`** — use the harness's documented automatic-selection mechanism.
   An omitted model field counts only if it requests auto, not inheritance.
 
@@ -359,15 +365,51 @@ assignments or unavailable capabilities block dispatch, not fall back.
 {TBD: under role-based, record the confirmed Role / Selection table with
 optional orchestration, planning, judging, review, engineering,
 documentation, discovery, and verification rows, plus a required default.
-Selections are available model IDs with supported confirmed options,
-inherit, or auto; only review may list multiple concrete models.
+A selection is an available model ID with supported confirmed options,
+`inherit`, or `auto`; a pool written `one of: <id>, <id>`, from which
+exactly one member runs each task; or, for review only, a bare list
+`<id>, <id>` in which every model runs an independent pass. Qualify IDs
+as `<provider>:<model-id>` when more than one provider is recorded.
 Otherwise replace this paragraph with n/a.}
 
-Keep model IDs here, never in portable skills or agent front matter.
+#### Providers
+
+{TBD: when selections name more than one provider, record the Provider /
+Native harness / Dispatch from another harness table: each provider key,
+the harness whose own catalog serves it, and the confirmed mechanism
+another harness uses to reach it, or `none`. Spell every model ID as
+that provider's catalog spells it. Otherwise replace this paragraph
+with n/a.}
+
+Under `role-based`:
+
+- **A pool distributes; a review list multiplies.** The orchestrating
+  owner assigns each pooled task to exactly one member and records the
+  member and the reason. Every model in a review list reviews the whole
+  scope in its own fresh context before findings are combined, however
+  small the change; one model playing two roles does not count as two
+  reviews. This governs every review that runs — it does not add a
+  review where the loop would not have run one.
+- **Spread independent work; keep continuations together.** Balance
+  independent tasks across pool members, and run them in parallel only
+  when their owned paths and the interfaces they change do not overlap;
+  otherwise serialize. Fix rounds, retries, and resumes stay with the
+  member that did the work unless it is unreachable or stuck; record any
+  reassignment and why.
+- **An unreachable model is reported, never replaced.** A pool carries
+  on with its reachable members and records the one that dropped. Any
+  other required model that cannot be reached blocks until the user
+  grants an explicit exception.
+- **A user override covers its stated scope only** and does not change
+  this policy.
+
+Keep model IDs here, never in portable skills or agent front matter;
+pass each resolved selection through the harness's dispatch controls.
 Preserve concurrency and total-child budgets; count each review-model
 invocation and recheck. An assignment cannot change a running caller:
 launch the orchestrator or other in-process owner with the selected
 configuration, and report a mismatch rather than pretending to switch.
+A caller that is a member of its role's pool already satisfies it.
 
 A recorded value here is a **resolved answer**. `dev-setup` asks once and
 does not re-prompt on refresh unless a policy change was requested or
